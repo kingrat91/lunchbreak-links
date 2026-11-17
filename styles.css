@@ -369,7 +369,20 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(3px)
   padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(10, 10, 12, 0.88); color: #fff;
   font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
-.board-tag { transform: translate(10px, 10px); transition: left 80ms linear, top 80ms linear, opacity 0.3s; }
+.board-tag { transform: translate(14px, 14px); transition: left 80ms linear, top 80ms linear, opacity 0.3s; }
+/* Someone else's pointer: a small arrow in their avatar colour, with their name tag just below it. */
+.board-tag::before {
+  content: ''; position: absolute; left: -15px; top: -15px; width: 13px; height: 15px;
+  background: var(--c, #fff); clip-path: polygon(0 0, 100% 62%, 52% 66%, 30% 100%);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+}
+/* "Here now": everyone with the board open. */
+.board-here { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 30px; }
+.board-here-label { color: var(--muted); font-size: 13px; margin-right: 2px; }
+.board-person {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px; font-weight: 500;
+}
 .board-tag.gone { opacity: 0; }
 .board-who { transform: translate(14px, -120%); }
 .board-who[hidden] { display: none; }

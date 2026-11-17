@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=19';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20';
 
 /* ------------------------------------------------------------------ *
  *  Lunchbreak Links
@@ -297,8 +297,9 @@ function previewApi() {
     async loadStrokes() { return copy(db.strokes); },
     async addStroke(st) { const row = { id: ++n, user_id: 'u1', ...st }; db.strokes.push(row); return copy(row); },
     async clearBoard() { db.strokes = []; },
-    /** Preview only: a pretend colleague moves a pen around, so the live name tag can be seen. */
-    subscribeBoard(onInsert, onDelete, onPen) {
+    /** Preview only: a pretend colleague is on the board and moves a pen around, so the live pointer can be seen. */
+    subscribeBoard(onInsert, onDelete, onPen, onHere) {
+      setTimeout(() => onHere?.(['u1', 'u3']), 0);
       let t = 0;
       const timer = setInterval(() => {
         t += 0.05;
@@ -435,14 +436,16 @@ async function supabaseApi() {
       return ok(await sb.from('board_strokes').insert(st).select('id, user_id, color, size, points').single());
     },
     async clearBoard() { ok(await sb.from('board_strokes').delete().gte('id', 0)); },
-    /** Live updates for the board: other people's strokes, the board being cleared, and where
-     *  someone's pen is while they draw (sent straight between browsers, never saved). */
-    subscribeBoard(onInsert, onDelete, onPen) {
-      const ch = sb.channel('board')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'board_strokes' }, (p) => onInsert(p.new))
+    /** Live updates for the board: other people's strokes, the board being cleared, where
+     *  everyone's pointer is (sent straight between browsers, never saved), and who has the
+     *  board open right now ("presence": you count as there while the Board tab is open). */
+    subscribeBoard(onInsert, onDelete, onPen, onHere, me) {
+      const ch = sb.channel('board', { config: { presence: { key: me || '' } } });
+      ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'board_strokes' }, (p) => onInsert(p.new))
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'board_strokes' }, (p) => onDelete(p.old.id))
         .on('broadcast', { event: 'pen' }, (m) => onPen?.(m.payload))
-        .subscribe();
+        .on('presence', { event: 'sync' }, () => onHere?.(Object.keys(ch.presenceState())))
+        .subscribe((status) => { if (status === 'SUBSCRIBED' && me) ch.track({ since: Date.now() }); });
       boardChannel = ch;
       return () => { if (boardChannel === ch) boardChannel = null; sb.removeChannel(ch); };
     },
@@ -765,15 +768,16 @@ const PENS = [
   ['#1b1b1f', 'Black'], ['#ffffff', 'White'], ['#7a4a22', 'Brown'], ['#d93636', 'Red'], ['#ea6a10', 'Orange'],
   ['#e0a800', 'Yellow'], ['#22924f', 'Green'], ['#2f6fe0', 'Blue'], ['#7a52e0', 'Purple'], ['#e8489a', 'Pink'],
 ];
-const PEN_SEND_MS = 60;   // how often your pen position is sent to others while you draw
-const TAG_FADE_MS = 1500; // a name tag disappears this long after that person stops drawing
+const PEN_SEND_MS = 60;   // how often your pointer position is sent to others while it is over the board
+const TAG_IDLE_MS = 20000; // someone's pointer disappears if it hasn't moved for this long (or at once when they leave the board)
 const PEN_SIZES = [4, 10, 22];
 const STROKE_MAX = 120;   // points per saved piece: long lines are sent in pieces so others see them while you draw
 
 const board = { status: 'idle',   // idle | loading | ok | off (off = the board table isn't in the database yet)
   el: null, canvas: null, ctx: null, tools: null, stop: null,
   strokes: [], live: null, color: PENS[0][0], size: PEN_SIZES[1], erasing: false, queued: false, lastFail: 0,
-  stage: null, who: null, tags: new Map(), lastSent: 0, hoverQueued: false, hoverAt: null };
+  stage: null, who: null, tags: new Map(), lastSent: 0, hoverQueued: false, hoverAt: null,
+  here: null, people: [] };   // the "Here now" row, and the ids of everyone with the board open
 
 function viewBoard() {
   const head = h('div', { class: 'page-head' }, h('h1', null, 'Board'),
@@ -797,7 +801,7 @@ async function boardStart() {
     if (S.view === 'board') render();
     return;
   }
-  board.stop = api.subscribeBoard(boardAdd, boardRemove, boardPen);
+  board.stop = api.subscribeBoard(boardAdd, boardRemove, boardPen, boardHere, S.me?.id);
   board.status = 'ok';
   boardRedraw();
 }
@@ -806,7 +810,7 @@ function boardStop() {
   board.stop?.();
   for (const t of board.tags.values()) clearTimeout(t.timer);
   board.tags.clear();
-  Object.assign(board, { status: 'idle', el: null, canvas: null, ctx: null, tools: null, stop: null, strokes: [], live: null, stage: null, who: null });
+  Object.assign(board, { status: 'idle', el: null, canvas: null, ctx: null, tools: null, stop: null, strokes: [], live: null, stage: null, who: null, here: null, people: [] });
 }
 
 /** Fetches the board again, keeping any of your own pieces that are still on their way to the database. */
@@ -904,7 +908,7 @@ function boardBuild() {
   });
   canvas.addEventListener('pointermove', (e) => {
     const st = board.live;
-    if (!st) { if (e.pointerType === 'mouse') whoSoon(at(e), e); return; }
+    if (!st) { penSend(at(e)); if (e.pointerType === 'mouse') whoSoon(at(e), e); return; }
     const [x, y] = at(e), n = st.points.length;
     penSend([x, y]);
     if (st.points[n - 2] === x && st.points[n - 1] === y) return;
@@ -916,16 +920,22 @@ function boardBuild() {
     if (board.live && S.me) api.sendPen({ uid: S.me.id, up: true });
     finish(false);
   });
-  canvas.addEventListener('pointerleave', whoHide);
+  canvas.addEventListener('pointerleave', () => {
+    whoHide();
+    if (S.me && board.status === 'ok') api.sendPen({ uid: S.me.id, out: true });   // your pointer left the board: others stop showing it
+  });
 
   board.who = h('div', { class: 'board-who', hidden: true });
   board.stage = h('div', { class: 'board-stage' }, canvas, board.who);
   board.tools = h('div', { class: 'board-tools' });
-  board.el = h('div', { class: 'board' }, board.tools, board.stage);
+  board.here = h('div', { class: 'board-here', 'aria-live': 'polite' });
+  board.el = h('div', { class: 'board' }, board.here, board.tools, board.stage);
   boardTools();
+  boardHereDraw();
 }
 
 function boardTools() {
+  boardCursor();
   const pick = (change) => () => { Object.assign(board, change); boardTools(); };
   board.tools.replaceChildren(
     h('div', { class: 'swatches', role: 'group', 'aria-label': 'Pen colour' }, PENS.map(([c, name]) => h('button', {
@@ -956,6 +966,7 @@ function colourWheel() {
     wrap.style.setProperty('--pick', board.color);
     board.tools.querySelectorAll('.swatch.on').forEach((x) => x.classList.remove('on'));
     wrap.classList.add('on', 'picked');
+    boardCursor();
   });
   input.addEventListener('change', () => boardTools());
   return wrap;
@@ -968,17 +979,20 @@ function penSend(pt, now) {
   api.sendPen({ uid: S.me.id, x: pt[0], y: pt[1] });
 }
 
-/** Someone else's pen moved: show (or move) their name tag; it fades when they stop. */
+/** Someone else's pointer moved over the board: show (or move) their pointer and name tag.
+ *  It goes away when their pointer leaves the board, or after a while without moving. */
 function boardPen(p) {
   if (!board.stage || !p || p.uid === S.me?.id) return;
   const who = byId(S.profiles, p.uid);
   if (!who) return;   // only people on the site get a tag
   let t = board.tags.get(p.uid);
-  if (p.up) { if (t) { clearTimeout(t.timer); t.timer = setTimeout(() => tagDrop(p.uid), 400); } return; }
+  if (p.out) { if (t) { clearTimeout(t.timer); tagDrop(p.uid); } return; }
+  if (p.up) return;   // they stopped drawing; the pointer stays where it is
   const x = Number(p.x), y = Number(p.y);
   if (!Number.isFinite(x) || !Number.isFinite(y)) return;
   if (!t) {
-    t = { el: h('div', { class: 'board-tag', 'aria-hidden': 'true' }, avatar(who, 'sm'), h('span', null, firstName(who.display_name))) };
+    t = { el: h('div', { class: 'board-tag', 'aria-hidden': 'true', vars: { '--c': safeColor(who.avatar_color) } },
+      avatar(who, 'sm'), h('span', null, firstName(who.display_name))) };
     board.tags.set(p.uid, t);
     board.stage.append(t.el);
   }
@@ -986,17 +1000,52 @@ function boardPen(p) {
   t.el.style.top = (Math.min(BOARD_H, Math.max(0, y)) / BOARD_H * 100) + '%';
   t.el.classList.remove('gone');
   clearTimeout(t.timer);
-  t.timer = setTimeout(() => tagDrop(p.uid), TAG_FADE_MS);
+  t.timer = setTimeout(() => tagDrop(p.uid), TAG_IDLE_MS);
 }
 
 function tagDrop(uid) {
   const t = board.tags.get(uid);
-  if (!t) return;
+  if (!t || t.el.classList.contains('gone')) return;
   t.el.classList.add('gone');
   t.timer = setTimeout(() => { t.el.remove(); board.tags.delete(uid); }, 300);
 }
 
 const firstName = (n) => String(n || 'Member').trim().split(/\s+/)[0];
+
+/** Who has the board open right now changed. Anyone who left also loses their pointer. */
+function boardHere(ids) {
+  board.people = [...new Set(ids)].filter((id) => byId(S.profiles, id));
+  for (const id of board.tags.keys()) if (!board.people.includes(id)) tagDrop(id);
+  boardHereDraw();
+}
+
+/** The "Here now" row above the toolbar: you first, then everyone else with the board open. */
+function boardHereDraw() {
+  if (!board.here) return;
+  const ids = board.people.length ? board.people : S.me ? [S.me.id] : [];
+  const sorted = [...ids].sort((a, b) => (a === S.me?.id ? -1 : b === S.me?.id ? 1 : 0));
+  board.here.replaceChildren(h('span', { class: 'board-here-label' }, 'Here now'),
+    ...sorted.map((id) => {
+      const p = byId(S.profiles, id);
+      return h('span', { class: 'board-person' }, avatar(p, 'sm'), h('span', null, id === S.me?.id ? 'You' : firstName(p?.display_name)));
+    }));
+}
+
+/* The pointer over the board: a pencil whose tip is the current pen colour, or an eraser. */
+const CURSOR_EDGE = '#0a0a0c';
+function pencilCursor(color) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g transform="rotate(-45 16 16)" stroke="${CURSOR_EDGE}" stroke-width="2" stroke-linejoin="round">`
+    + `<path d="M9 12 H27 a4 4 0 0 1 0 8 H9 Z" fill="#fff"/><path d="M9 12 L2 16 L9 20 Z" fill="${color}"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 6 26, crosshair`;
+}
+function eraserCursor() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g transform="rotate(-45 16 16)" stroke="${CURSOR_EDGE}" stroke-width="2" stroke-linejoin="round">`
+    + `<path d="M4 9 H16 V23 H4 a2 2 0 0 1 -2 -2 V11 a2 2 0 0 1 2 -2 Z" fill="#f2547d"/><path d="M16 9 H28 a2 2 0 0 1 2 2 V21 a2 2 0 0 1 -2 2 H16 Z" fill="#fff"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 16 16, crosshair`;
+}
+function boardCursor() {
+  if (board.canvas) board.canvas.style.cursor = board.erasing ? eraserCursor() : pencilCursor(safeColor(board.color));
+}
 
 /* Hovering a finished line shows who drew it (mouse only; phones have no hover). */
 function whoSoon(pt, e) {

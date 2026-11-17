@@ -6,7 +6,7 @@ A private, invite-only site where a small team shares links to games and useful 
 - **Hosting:** GitHub Pages (this repository, branch `main`)
 - **Accounts, data and chat:** Supabase, free plan
 - **Sign-in:** Google only, limited to people on the invite list
-- **Current file version:** `?v=19` (the next change uses `?v=20`)
+- **Current file version:** `?v=20` (the next change uses `?v=21`)
 
 ## How this log works
 
@@ -23,7 +23,8 @@ Changes to this file itself don't need a version bump, because the site never lo
 
 | # | Date | Committed | Pushed | Version | What changed |
 |---|---|---|---|---|---|
-| 16 | 17 Nov 2026 | not committed yet | not pushed yet | v=19 | **Darker board.** The board background is now slate grey (`#4a4f5a`) instead of the warm paper colour, which looked dirty. Black and brown pens are fainter on it than before. |
+| 17 | 17 Nov 2026 | not committed yet | not pushed yet | v=20 | **Board: pencil pointer, live pointers and "Here now".** Over the board your mouse pointer is a pencil whose tip shows the current pen colour, or an eraser when the eraser is on. Everyone with the Board open now sees each other's pointer (a small arrow in their avatar colour with their name) moving live, not only while drawing; it disappears when that person's pointer leaves the board or after 20 seconds without moving. Above the toolbar, a "Here now" row shows everyone who has the Board open (you first). Sent live between browsers, never saved. No database change. |
+| 16 | 17 Nov 2026 | 11:06 | 11:06 | v=19 | **Darker board.** The board background is now slate grey (`#4a4f5a`) instead of the warm paper colour, which looked dirty. Black and brown pens are fainter on it than before. (The commit was named "Darker board and pencil pointer", but the pencil pointer wasn't in it; it came in #17.) |
 | 15 | 17 Nov 2026 | 10:55 | 10:55 | v=18 | **Board: more colours, colour wheel and name tags.** The board background became a muted paper colour instead of near-black (changed to slate in #16). Pens: black, white, brown, red, orange, yellow, green, blue, purple and pink, plus a rainbow swatch that opens a colour picker for any other shade. While someone draws, a small tag with their avatar and first name follows their pen for everyone watching and fades when they stop (sent live, never saved). Hovering over a finished line with a mouse shows who drew it. No database change. |
 | 14 | 13 Nov 2026 | 13:39 | 13:39 | | Filled in the commit and push times in this change log. No change to the site. |
 | 13 | 12 Nov 2026 | 16:19 | 16:19 | v=17 | **Dictionary and Board.** The header now has section tabs for everyone: Links, Dictionary, Board (plus Admin for the admin). The white button follows the section: "Add link" on Links, "Add word" on Dictionary, none on Board. **Dictionary:** anyone can add a word with an optional explanation and an optional "said by"; alphabetical, with search and a warning when the word is already in; edit or delete your own, admin can do any. **Board:** one shared drawing board with seven colours, three pen sizes, an eraser, "Save as image" and "Clear"; other people see your lines as you draw, and the drawing stays until someone clears it. On narrower screens the tabs sit on a second row of the header. New file `supabase/dictionary-board.sql` adds the two tables and must be run once in Supabase; until then both sections show "isn't switched on yet" and the rest of the site works as before. |
