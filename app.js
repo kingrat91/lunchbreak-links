@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=18';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=19';
 
 /* ------------------------------------------------------------------ *
  *  Lunchbreak Links
@@ -760,7 +760,7 @@ function wordDialog(entry) {
  * everyone who has the board open gets it straight away. The board element is built once
  * and kept, so a line you are in the middle of drawing survives the page redrawing. */
 
-const BOARD_W = 1600, BOARD_H = 1000, BOARD_BG = '#cfc9bd';   // the board is always 1600 x 1000 inside, whatever size it is shown at; muted paper colour
+const BOARD_W = 1600, BOARD_H = 1000, BOARD_BG = '#4a4f5a';   // the board is always 1600 x 1000 inside, whatever size it is shown at; slate grey
 const PENS = [
   ['#1b1b1f', 'Black'], ['#ffffff', 'White'], ['#7a4a22', 'Brown'], ['#d93636', 'Red'], ['#ea6a10', 'Orange'],
   ['#e0a800', 'Yellow'], ['#22924f', 'Green'], ['#2f6fe0', 'Blue'], ['#7a52e0', 'Purple'], ['#e8489a', 'Pink'],

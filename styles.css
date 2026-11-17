@@ -375,6 +375,6 @@ dialog.dlg::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(3px)
 .board-who[hidden] { display: none; }
 .board-canvas {
   display: block; width: 100%; height: auto; aspect-ratio: 16 / 10;
-  background: #cfc9bd; border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: #4a4f5a; border: 1px solid var(--border-strong); border-radius: var(--radius);
   cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none;
 }
