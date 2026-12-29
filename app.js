@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=21';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=22';
 
 /* ------------------------------------------------------------------ *
  *  Lunchbreak Links
@@ -200,18 +200,24 @@ function hostOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
 }
 
-/** The website's own icon (favicon) in a small tile, so a link is easy to spot. The icon comes from
- *  Google's favicon service; until it arrives, or if the site has none, the tile shows the site's first letter. */
+/** The website's own icon (favicon) in a small tile, so a link is easy to spot. First Google's favicon
+ *  service is asked (sharp, 64px). Google doesn't know new or sign-in-only sites (it sends a small stand-in
+ *  globe), so then the site's own /favicon.ico is tried. Until an icon arrives, or if neither has one,
+ *  the tile shows the site's first letter. */
 function siteIcon(url) {
   const host = hostOf(url);
   const tile = h('span', { class: 'site-icon', 'aria-hidden': 'true' }, (host.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase());
   if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return tile;
+  const own = 'https://' + host + '/favicon.ico';
   const img = h('img', { alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
+  const tryOwn = () => { if (img.src !== own) img.src = own; };
   img.addEventListener('load', () => {
-    if (img.naturalWidth <= 16) return;   // Google's stand-in globe for sites without an icon: keep the letter
+    if (img.src !== own && img.naturalWidth <= 16) return tryOwn();   // Google's stand-in globe: ask the site itself
+    if (!img.naturalWidth) return;
     tile.replaceChildren(img);
     tile.classList.add('has-img');
   });
+  img.addEventListener('error', tryOwn);   // after the site's own icon fails too, the letter simply stays
   img.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host);
   return tile;
 }

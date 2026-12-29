@@ -6,7 +6,7 @@ A private, invite-only site where a small team shares links to games and useful 
 - **Hosting:** GitHub Pages (this repository, branch `main`)
 - **Accounts, data and chat:** Supabase, free plan
 - **Sign-in:** Google only, limited to people on the invite list
-- **Current file version:** `?v=21` (the next change uses `?v=22`)
+- **Current file version:** `?v=22` (the next change uses `?v=23`)
 
 ## How this log works
 
@@ -23,7 +23,8 @@ Changes to this file itself don't need a version bump, because the site never lo
 
 | # | Date | Committed | Pushed | Version | What changed |
 |---|---|---|---|---|---|
-| 18 | 29 Dec 2026 | not committed yet | not pushed yet | v=21 | **Website icons on link cards.** Each link card shows the website's own icon (favicon) in a small grey tile in the top-right corner, so links are easier to spot. The icon is fetched automatically from Google's favicon service using the link's address; if a site has no icon, the tile shows the site's first letter. Edit and Delete moved from the top right to the bottom right of the card (still shown on hover; always shown on phones). |
+| 19 | 29 Dec 2026 | not committed yet | not pushed yet | v=22 | **Website icons for new or sign-in-only sites.** Google's favicon service doesn't know every site (for example Breakroom Battles, which opens on a sign-in page), so those cards showed only a letter. Now, when Google has no icon, the card asks the website itself for its icon (`/favicon.ico`) before falling back to the letter. Also filled in the times for #18. |
+| 18 | 29 Dec 2026 | 10:08 | 10:08 | v=21 | **Website icons on link cards.** Each link card shows the website's own icon (favicon) in a small grey tile in the top-right corner, so links are easier to spot. The icon is fetched automatically from Google's favicon service using the link's address; if a site has no icon, the tile shows the site's first letter. Edit and Delete moved from the top right to the bottom right of the card (still shown on hover; always shown on phones). |
 | 17 | 17 Nov 2026 | 11:16 | 11:16 | v=20 | **Board: pencil pointer, live pointers and "Here now".** Over the board your mouse pointer is a pencil whose tip shows the current pen colour, or an eraser when the eraser is on. Everyone with the Board open now sees each other's pointer (a small arrow in their avatar colour with their name) moving live, not only while drawing; it disappears when that person's pointer leaves the board or after 20 seconds without moving. Above the toolbar, a "Here now" row shows everyone who has the Board open (you first). Sent live between browsers, never saved. No database change. |
 | 16 | 17 Nov 2026 | 11:06 | 11:06 | v=19 | **Darker board.** The board background is now slate grey (`#4a4f5a`) instead of the warm paper colour, which looked dirty. Black and brown pens are fainter on it than before. (The commit was named "Darker board and pencil pointer", but the pencil pointer wasn't in it; it came in #17.) |
 | 15 | 17 Nov 2026 | 10:55 | 10:55 | v=18 | **Board: more colours, colour wheel and name tags.** The board background became a muted paper colour instead of near-black (changed to slate in #16). Pens: black, white, brown, red, orange, yellow, green, blue, purple and pink, plus a rainbow swatch that opens a colour picker for any other shade. While someone draws, a small tag with their avatar and first name follows their pen for everyone watching and fades when they stop (sent live, never saved). Hovering over a finished line with a mouse shows who drew it. No database change. |
