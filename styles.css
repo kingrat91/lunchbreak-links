@@ -140,7 +140,14 @@ button.chip.plain.on { color: #0a0a0c; background: #fff; border-color: #fff; }
 .card:hover { border-color: var(--border-strong); background: #17171b; transform: translateY(-2px); }
 .card-link { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-decoration: none; flex: 1; }
 .card-link::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius); }
-.card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-right: 44px; }
+/* The website's icon, top right, on a grey a step lighter than the card so dark logos stay visible. */
+.site-icon {
+  position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 8px;
+  display: grid; place-items: center; background: #3a3a44; color: var(--muted);
+  font-size: 14px; font-weight: 600; line-height: 1;
+}
+.site-icon img { width: 20px; height: 20px; object-fit: contain; }
 .new-badge {
   display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px;
   background: #fff; color: #0a0a0c; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
@@ -150,9 +157,12 @@ button.chip.plain.on { color: #0a0a0c; background: #fff; border-color: #fff; }
 .host .ic svg { width: 13px; height: 13px; }
 .card-foot { display: flex; align-items: center; gap: 8px; color: var(--faint); font-size: 13px; }
 .card-foot .who { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-actions { position: absolute; top: 14px; right: 14px; z-index: 1; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+/* Edit and delete: bottom right, shown on hover over the card's own background, so they take no room from the name and date. */
+.card-actions { position: absolute; right: 16px; bottom: 16px; z-index: 1; display: flex; gap: 6px; padding-left: 8px; background: #17171b; opacity: 0; transition: opacity .15s; }
 .card:hover .card-actions, .card:focus-within .card-actions { opacity: 1; }
-@media (hover: none) { .card-actions { opacity: 1; } }
+.card-actions .icon-btn { width: 28px; height: 28px; }
+.card-actions .icon-btn svg { width: 14px; height: 14px; }
+@media (hover: none) { .card-actions { position: relative; right: auto; bottom: auto; padding-left: 0; background: none; opacity: 1; } }
 
 .empty {
   grid-column: 1 / -1; text-align: center; padding: 56px 16px; color: var(--muted);

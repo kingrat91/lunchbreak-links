@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=20';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=21';
 
 /* ------------------------------------------------------------------ *
  *  Lunchbreak Links
@@ -198,6 +198,22 @@ const isNew = (l) => l.added_by !== S.me?.id && new Date(l.created_at).getTime()
 
 function hostOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+}
+
+/** The website's own icon (favicon) in a small tile, so a link is easy to spot. The icon comes from
+ *  Google's favicon service; until it arrives, or if the site has none, the tile shows the site's first letter. */
+function siteIcon(url) {
+  const host = hostOf(url);
+  const tile = h('span', { class: 'site-icon', 'aria-hidden': 'true' }, (host.match(/[a-z0-9]/i)?.[0] || '?').toUpperCase());
+  if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return tile;
+  const img = h('img', { alt: '', referrerPolicy: 'no-referrer', decoding: 'async' });
+  img.addEventListener('load', () => {
+    if (img.naturalWidth <= 16) return;   // Google's stand-in globe for sites without an icon: keep the letter
+    tile.replaceChildren(img);
+    tile.classList.add('has-img');
+  });
+  img.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host);
+  return tile;
 }
 
 /* ================================================================== *
@@ -648,6 +664,7 @@ function linkCard(l) {
       h('span', { class: 'card-top' },
         h('span', { class: 'chip', vars: { '--c': safeColor(cat?.color) } }, cat?.name || 'Uncategorised'),
         isNew(l) && h('span', { class: 'new-badge' }, 'New')),
+      siteIcon(l.url),
       h('h3', null, l.name),
       h('span', { class: 'host' }, hostOf(l.url), icon('out'))),
     h('div', { class: 'card-foot' },
