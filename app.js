@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=22';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=23';
 
 /* ------------------------------------------------------------------ *
  *  Lunchbreak Links
@@ -73,6 +73,8 @@ function typerStart() {
 const ICONS = {
   link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 5.4"/><path d="M14 10a5 5 0 0 0-7.07 0L4.1 12.83a5 5 0 0 0 7.07 7.07l1.33-1.3"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  gridview: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>',
+  listview: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2.4" rx="1.2"/><rect x="1" y="6.8" width="14" height="2.4" rx="1.2"/><rect x="1" y="11.6" width="14" height="2.4" rx="1.2"/></svg>',
   search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   out: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>',
   edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
@@ -195,6 +197,11 @@ const visitRead = () => { try { return Number(localStorage.getItem(VISIT_KEY)) |
 const visitSave = () => { try { localStorage.setItem(VISIT_KEY, String(Date.now())); } catch { /* private window: fine */ } };
 let newSince = visitRead() || Date.now();   // very first visit: nothing is marked new
 const isNew = (l) => l.added_by !== S.me?.id && new Date(l.created_at).getTime() > newSince;
+
+/* Grid or list view for the links, remembered in this browser only. */
+const LAYOUT_KEY = 'lunchbreak-link-layout';
+const layoutRead = () => { try { return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid'; } catch { return 'grid'; } };
+const layoutSave = (v) => { try { localStorage.setItem(LAYOUT_KEY, v); } catch { /* private window: fine */ } };
 
 function hostOf(url) {
   try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
@@ -506,6 +513,7 @@ const S = {
   words: null, wq: '',       // dictionary entries (null = the dictionary table isn't in the database yet) and its search text
   admin: { members: [], pending: [] },
   filter: 'all', q: '', error: '', signInError: '',
+  layout: layoutRead(),      // grid | list
 };
 
 const byId = (list, id) => list.find((x) => x.id === id);
@@ -630,13 +638,31 @@ function viewLinks() {
       return (l.name + ' ' + l.url + ' ' + cat).toLowerCase().includes(q);
     });
     if (!shown.length) {
+      grid.className = 'grid';   // the empty message looks the same in both views
       grid.replaceChildren(S.links.length
         ? h('div', { class: 'empty' }, h('h3', null, 'No links match'), 'Try another category or search.')
         : h('div', { class: 'empty' }, h('h3', null, 'Nothing here yet'), 'Be the first to share something.',
             h('div', null, h('button', { class: 'btn primary', onclick: () => linkDialog() }, icon('plus'), 'Add link'))));
       return;
     }
-    grid.replaceChildren(...shown.map(linkCard));
+    if (S.layout === 'list') {
+      grid.className = 'list';
+      grid.replaceChildren(...shown.flatMap((l, i) => (i ? [h('span', { class: 'list-div', 'aria-hidden': 'true' }), linkRow(l)] : [linkRow(l)])));
+    } else {
+      grid.className = 'grid';
+      grid.replaceChildren(...shown.map(linkCard));
+    }
+  };
+
+  // Grid / list switch, at the right end of the filter row; the filters sit on the left.
+  const bar = h('div', { class: 'links-bar' });
+  const layoutBtn = (v, label) => h('button', {
+    type: 'button', class: S.layout === v ? 'on' : '', 'aria-pressed': String(S.layout === v), 'aria-label': label, title: label,
+    onclick: () => { if (S.layout === v) return; S.layout = v; layoutSave(v); drawBar(); drawGrid(); },
+  }, icon(v + 'view'));
+  const drawBar = () => {
+    bar.replaceChildren(chips, h('div', { class: 'view-switch', role: 'group', 'aria-label': 'Show links as' },
+      layoutBtn('grid', 'Grid view'), layoutBtn('list', 'List view')));
   };
 
   const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Filter by category' });
@@ -650,7 +676,7 @@ function viewLinks() {
     chips.replaceChildren(chip('all', 'All', S.links.length), ...S.categories.map((c) => chip(c.id, c.name, count(c.id), c.color)));
   };
 
-  drawChips(); drawGrid();
+  drawChips(); drawBar(); drawGrid();
   typerStart();
   return h('main', null,
     h('section', { class: 'hero' },
@@ -659,7 +685,7 @@ function viewLinks() {
       h('label', { class: 'search' }, icon('search'),
         h('input', { type: 'search', placeholder: 'Search links', 'aria-label': 'Search links', value: S.q,
           oninput: (e) => { S.q = e.target.value; drawGrid(); } }))),
-    chips, grid);
+    bar, grid);
 }
 
 function linkCard(l) {
@@ -680,6 +706,24 @@ function linkCard(l) {
         h('button', { class: 'icon-btn', 'aria-label': 'Edit ' + l.name, title: 'Edit', onclick: () => linkDialog(l) }, icon('edit')),
         h('button', { class: 'icon-btn', 'aria-label': 'Delete ' + l.name, title: 'Delete',
           onclick: () => confirmDialog('Delete this link?', '"' + l.name + '" will be removed for everyone.', 'Delete', () => act(() => api.deleteLink(l.id), 'Link deleted')) }, icon('trash')))));
+}
+
+/** One link as a row of the list view: icon, name over website, category, who added it, and Edit/Delete. */
+function linkRow(l) {
+  const cat = byId(S.categories, l.category_id);
+  const who = byId(S.profiles, l.added_by);
+  return h('div', { class: 'lrow' },
+    h('a', { class: 'lrow-link', href: cleanUrl(l.url) || '#', target: '_blank', rel: 'noopener noreferrer' },
+      siteIcon(l.url),
+      h('span', { class: 'lrow-text' },
+        h('span', { class: 'lrow-name' }, h('span', null, l.name), isNew(l) && h('span', { class: 'new-badge' }, 'New')),
+        h('span', { class: 'host' }, hostOf(l.url), icon('out')))),
+    h('span', { class: 'lrow-cat' }, h('span', { class: 'chip', vars: { '--c': safeColor(cat?.color) } }, cat?.name || 'Uncategorised')),
+    h('span', { class: 'lrow-who' }, avatar(who, 'sm'), h('span', null, (who?.display_name || 'Former member') + ' · ' + ago(l.created_at))),
+    h('span', { class: 'lrow-actions' }, canEdit(l) && [
+      h('button', { class: 'icon-btn', 'aria-label': 'Edit ' + l.name, title: 'Edit', onclick: () => linkDialog(l) }, icon('edit')),
+      h('button', { class: 'icon-btn', 'aria-label': 'Delete ' + l.name, title: 'Delete',
+        onclick: () => confirmDialog('Delete this link?', '"' + l.name + '" will be removed for everyone.', 'Delete', () => act(() => api.deleteLink(l.id), 'Link deleted')) }, icon('trash'))]));
 }
 
 /* ---------- dictionary ---------- *

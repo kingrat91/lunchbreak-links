@@ -6,7 +6,7 @@ A private, invite-only site where a small team shares links to games and useful 
 - **Hosting:** GitHub Pages (this repository, branch `main`)
 - **Accounts, data and chat:** Supabase, free plan
 - **Sign-in:** Google only, limited to people on the invite list
-- **Current file version:** `?v=22` (the next change uses `?v=23`)
+- **Current file version:** `?v=23` (the next change uses `?v=24`)
 
 ## How this log works
 
@@ -23,7 +23,8 @@ Changes to this file itself don't need a version bump, because the site never lo
 
 | # | Date | Committed | Pushed | Version | What changed |
 |---|---|---|---|---|---|
-| 19 | 29 Dec 2026 | not committed yet | not pushed yet | v=22 | **Website icons for new or sign-in-only sites.** Google's favicon service doesn't know every site (for example Breakroom Battles, which opens on a sign-in page), so those cards showed only a letter. Now, when Google has no icon, the card asks the website itself for its icon (`/favicon.ico`) before falling back to the letter. Also filled in the times for #18. |
+| 20 | 31 Dec 2026 | not committed yet | not pushed yet | v=23 | **Grid or list view for links.** A switch at the right end of the filter row shows the links as cards (grid) or as a list. In the list, each link is one row: website icon, name over the website, category, who added it and when, and Edit/Delete on hover (always shown on phones). On narrower screens the list drops the category column, and on phones also the who column. The filters now line up on the left in both views (they used to be centred). The choice is remembered per browser. No database change. |
+| 19 | 29 Dec 2026 | 10:13 | 10:13 | v=22 | **Website icons for new or sign-in-only sites.** Google's favicon service doesn't know every site (for example Breakroom Battles, which opens on a sign-in page), so those cards showed only a letter. Now, when Google has no icon, the card asks the website itself for its icon (`/favicon.ico`) before falling back to the letter. Also filled in the times for #18. |
 | 18 | 29 Dec 2026 | 10:08 | 10:08 | v=21 | **Website icons on link cards.** Each link card shows the website's own icon (favicon) in a small grey tile in the top-right corner, so links are easier to spot. The icon is fetched automatically from Google's favicon service using the link's address; if a site has no icon, the tile shows the site's first letter. Edit and Delete moved from the top right to the bottom right of the card (still shown on hover; always shown on phones). |
 | 17 | 17 Nov 2026 | 11:16 | 11:16 | v=20 | **Board: pencil pointer, live pointers and "Here now".** Over the board your mouse pointer is a pencil whose tip shows the current pen colour, or an eraser when the eraser is on. Everyone with the Board open now sees each other's pointer (a small arrow in their avatar colour with their name) moving live, not only while drawing; it disappears when that person's pointer leaves the board or after 20 seconds without moving. Above the toolbar, a "Here now" row shows everyone who has the Board open (you first). Sent live between browsers, never saved. No database change. |
 | 16 | 17 Nov 2026 | 11:06 | 11:06 | v=19 | **Darker board.** The board background is now slate grey (`#4a4f5a`) instead of the warm paper colour, which looked dirty. Black and brown pens are fainter on it than before. (The commit was named "Darker board and pencil pointer", but the pencil pointer wasn't in it; it came in #17.) |
